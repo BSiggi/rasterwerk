@@ -38,6 +38,14 @@ Automatik (alles zusätzlich, die Regler bleiben immer frei einstellbar)
   statt gerastert zu werden. Regler auf 0 = aus.
 - Kunden-Mockup: speichert das Motiv auf 4 Shirtfarben als JPG zum Verschicken.
 
+Gang-Sheet-Studio
+-----------------
+Knopf "Gang-Sheet …": Motive hinzufügen, pro Motiv Breite und Anzahl einstellen,
+"Automatisch anordnen" verteilt sie platzsparend auf die Filmbreite (mit Drehen, Abstand, Rand).
+Von Hand: Motive im Bogen mit der Maus verschieben, Doppelklick dreht, rot = überlappt.
+Export als PNG, TIFF oder PDF. Mit Meterpreis im Hauptfenster stehen Kosten pro Bogen und Motiv da.
+Schon gerasterte Motive einfach so verwenden; sonst "Beim Export mit aktuellen Einstellungen rastern" anhaken.
+
 Weitere Helfer
 --------------
 - "Rand ausblenden": Motiv läuft oval oder rechteckig in Punkten aus (Vintage-Look).

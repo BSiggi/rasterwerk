@@ -474,7 +474,9 @@ class Main(QMainWindow):
         b_hot.clicked.connect(self.hot_dialog)
         b_mock = QPushButton("Kunden-Mockup …"); b_mock.setToolTip("Motiv auf mehreren Shirtfarben als JPG speichern")
         b_mock.clicked.connect(self.mockup_dialog)
-        th.addWidget(b_open); th.addWidget(b_batch); th.addWidget(b_hot); th.addWidget(b_mock); th.addWidget(self.b_exp)
+        b_gang = QPushButton("Gang-Sheet …"); b_gang.setToolTip("Viele Motive platzsparend auf einen Filmbogen setzen")
+        b_gang.clicked.connect(self.gang_dialog)
+        th.addWidget(b_open); th.addWidget(b_batch); th.addWidget(b_hot); th.addWidget(b_gang); th.addWidget(b_mock); th.addWidget(self.b_exp)
         v.addWidget(top)
         self.sug = QWidget(); self.sug.setStyleSheet("background:#2a1f2a;")
         sl_ = QHBoxLayout(self.sug); sl_.setContentsMargins(14, 6, 14, 6)
@@ -868,6 +870,12 @@ class Main(QMainWindow):
         if not hasattr(self, "hot_dlg"):
             self.hot_dlg = HotDialog(self)
         self.hot_dlg.show(); self.hot_dlg.raise_()
+
+    def gang_dialog(self):
+        from .gang_ui import GangDialog
+        if not hasattr(self, "gang_dlg"):
+            self.gang_dlg = GangDialog(self)
+        self.gang_dlg.show(); self.gang_dlg.raise_()
 
     # Kunden-Mockup
     def render_mockup(self, colors, size=900) -> QImage:

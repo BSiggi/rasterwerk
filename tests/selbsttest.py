@@ -84,6 +84,26 @@ def main():
     hf.scan_once(wait_stable=False)
     check(os.path.exists(os.path.join(hout, "auftrag_raster.png")) and os.path.exists(os.path.join(hin, "erledigt", "auftrag.png")),
           "Hot-Folder: Datei automatisch gerastert, Original nach „erledigt“")
+    # Gang-Sheet
+    from rasterwerk import gangsheet as gs
+    items = []
+    for i, (gw, gh) in enumerate(((1200, 900), (600, 600), (1800, 500), (400, 1200))):
+        gp = os.path.join(d, f"gang_{i}.png")
+        ((pyvips.Image.black(gw, gh) + [40 * i, 120, 200]).cast("uchar").bandjoin(255)
+         .copy(interpretation="srgb", xres=300 / 25.4, yres=300 / 25.4).write_to_file(gp))
+        it = gs.item_from_file(gp); it.copies = 3; items.append(it)
+    sh = gs.Sheet(width_mm=580); sh.placements = gs.pack(items, sh)
+    check(len(sh.placements) == 12 and not gs.overlaps(items, sh), f"Gang-Sheet: 12 Motive ohne Überlappung, {sh.length_mm(items) / 10:.0f} cm lang")
+    for fmt in ("png", "tif", "pdf"):
+        gp = os.path.join(d, f"bogen.{fmt}")
+        gs.export(items, sh, gp, fmt)
+        ok_ = os.path.getsize(gp) > 1000
+        if fmt != "pdf":
+            o = pyvips.Image.new_from_file(gp)
+            ok_ &= o.width == round(580 / 25.4 * 300) and abs(o.xres * 25.4 - 300) < 0.5
+        else:
+            ok_ &= open(gp, "rb").read(5) == b"%PDF-"
+        check(ok_, f"Gang-Sheet als {fmt.upper()} exportiert")
     if a.gross:
         side = int((a.gross * 1e9 / 8) ** 0.5)
         p = pyvips.Image.perlin(side, side, cell_size=1500, uchar=False)
@@ -112,6 +132,9 @@ def main():
         w.lupe_at(0.5, 0.3); until(lambda: w.pv.lupe is not None and not w.pv.lupe_busy); until(lambda: False, 0.5)
         w.grab().save(os.path.join(d, "fenster_lupe.png"))
         w.set_view("shirt"); until(lambda: False, 1.0); w.grab().save(os.path.join(d, "fenster_shirt.png"))
+        w.gang_dialog(); w.gang_dlg.add_paths([os.path.join(d, f"gang_{i}.png") for i in range(4)]); until(lambda: False, 0.5)
+        w.gang_dlg.grab().save(os.path.join(d, "fenster_gangsheet.png"))
+        check(len(w.gang_dlg.sheet.placements) == 4, "Fenster: Gang-Sheet-Studio ordnet an")
         mk = os.path.join(d, "fenster_mockup.jpg"); w.render_mockup([w.shirt, "#f4f4f1", "#1c2541"]).save(mk, "JPG", 90)
         check(os.path.getsize(mk) > 20000, "Kunden-Mockup als JPG")
         out = os.path.join(d, "fenster_export.png"); w.run_export(out, "png"); until(lambda: not w.exporting)
