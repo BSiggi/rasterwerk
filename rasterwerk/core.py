@@ -41,16 +41,19 @@ SHAPES = {
 
 # ---------------------------------------------------------------- Presets
 DEFAULTS = dict(lpi=45.0, angle=22.5, shape="round", den=0, con=0, mid=0, grain=0,
-                min=6, max=94, knock="off", tol=8, soft=35, cmode="orig", mono="#ffffff")
+                min=6, max=94, knock="off", tol=8, soft=35, cmode="orig", mono="#ffffff",
+                gain=0, comp=0, lift=0, fade=0, fshape="oval")
 
 PRESETS = [
     ("Standard DTF", "45 LPI, runde Punkte", {}),
     ("Vintage grob", "30 LPI, kräftig, leicht körnig", dict(lpi=30, min=10, max=90, con=10, grain=8)),
     ("Fein / Foto", "60 LPI, weiche Verläufe", dict(lpi=60, angle=45, min=4, max=96)),
-    ("Dunkles Shirt", "Shirtfarbe wird ausgespart", dict(knock="shirt", tol=6, soft=40)),
+    ("Dunkles Shirt", "Shirtfarbe raus, aufgehellt", dict(knock="shirt", tol=6, soft=40, comp=20, lift=20)),
     ("Helles Shirt", "Weiß wird ausgespart", dict(knock="white", tol=4, soft=40)),
     ("Retro Linien", "Linienraster 35 LPI", dict(shape="line", lpi=35, angle=45)),
     ("Grunge", "Zufallskorn statt Punkte", dict(shape="grain", lpi=50, grain=20)),
+    ("Vintage Rand", "Grob, Rand läuft oval aus", dict(lpi=35, min=10, grain=6, fade=22, fshape="oval")),
+    ("Weich auslaufen", "Ränder rechteckig ausblenden", dict(lpi=45, fade=12, fshape="rect")),
     ("Nur säubern", "Kein Raster, nur harte Kanten", dict(shape="none")),
 ]
 
@@ -177,8 +180,39 @@ def resize(img: pyvips.Image, scale: float) -> pyvips.Image:
 
 
 # ---------------------------------------------------------------- Hauptschritt
+def auto_comp(shirt: str) -> dict:
+    """Ausgleich passend zur Shirtfarbe. Gerasterte Flächen mischen sich optisch mit
+    dem Shirt: auf dunklen Shirts wirkt das Motiv dunkler, auf hellen blasser.
+    Mehr Punktfläche in den Mitteltönen und (auf dunklen Shirts) hellere Farben
+    gleichen das aus."""
+    r, g, b = hex_rgb(shirt)
+    L = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+    if L < 0.3:
+        return dict(comp=20, lift=20)
+    if L < 0.6:
+        return dict(comp=15, lift=10)
+    return dict(comp=12, lift=0)
+
+
+def fade_mask(w, h, P, ox, oy, full):
+    """Rand ausblenden (wie eine Rahmenmaske): 0 am Rand, 1 innen, weicher Übergang."""
+    W, H = full
+    f = max(0.01, P["fade"] / 100)
+    x, y = _coords(w, h, ox, oy)
+    if P.get("fshape") == "rect":
+        s = min(W, H) * f
+        dx = (x < W - 1 - x).ifthenelse(x, W - 1 - x)
+        dy = (y < H - 1 - y).ifthenelse(y, H - 1 - y)
+        m = (dx < dy).ifthenelse(dx, dy) / s
+    else:
+        r = (((x - W / 2) / (W / 2)) ** 2 + ((y - H / 2) / (H / 2)) ** 2) ** 0.5
+        m = (1 - r) / f
+    m = _clamp01(m)
+    return m * m * (3 - m * 2)
+
+
 def process(img: pyvips.Image, P: dict, cell: float, shirt="#141414", ox=0, oy=0,
-            simulate=False) -> pyvips.Image:
+            simulate=False, full=None) -> pyvips.Image:
     """img: RGBA uchar. Gibt RGBA uchar mit Alpha 0/255 zurück.
     simulate=True gibt statt Punkten die Deckung als weiche Transparenz aus
     (für Übersichten, wenn die Punkte kleiner als ein Bildschirmpixel wären)."""
@@ -199,6 +233,17 @@ def process(img: pyvips.Image, P: dict, cell: float, shirt="#141414", ox=0, oy=0
         x, y = _coords(w, h, ox, oy)
         t = t + (_lookup(random_table(11), x, y, RN) - 0.5) * (P["grain"] / 100)
     c = (c > 0).ifthenelse(t, 0)
+    if P.get("comp"):
+        # Abdunklung ausgleichen: Mitteltöne bekommen mehr Punktfläche, 0 % und 100 % bleiben
+        c = _clamp01(c) ** (1 / (1 + P["comp"] / 40))
+    if P.get("fade"):
+        c = c * fade_mask(w, h, P, ox, oy, full or (w, h))
+    g = min(0.25, P.get("gain", 0) / 100)
+    if g > 0:
+        # Tonwertzuwachs: Punkte wachsen beim Druck/Pressen (am stärksten bei 50 %).
+        # Modell: gedruckt = c + 4g·c(1-c)  ->  hier die Umkehrung, damit das Ergebnis stimmt.
+        c = _clamp01(c)
+        c = ((1 + 4 * g) - (c * (-16 * g) + (1 + 4 * g) ** 2) ** 0.5) / (8 * g)
     mn, mx = P["min"] / 100, P["max"] / 100
     c = (c <= mn).ifthenelse(0, (c >= mx).ifthenelse(1, c))
 
@@ -209,6 +254,9 @@ def process(img: pyvips.Image, P: dict, cell: float, shirt="#141414", ox=0, oy=0
 
     if P["cmode"] == "mono":
         rgb = (pyvips.Image.black(w, h) + hex_rgb(P["mono"])).cast("uchar")
+    elif P.get("lift"):
+        e = 1 / (1 + P["lift"] / 50)
+        rgb = ((rgb.cast("float") / 255) ** e * 255).cast("uchar")
     return rgb.bandjoin(alpha).copy(interpretation="srgb")
 
 
@@ -301,7 +349,7 @@ def export(src: Source, out_path: str, P: dict, out_w: int, dpi: float, shirt="#
     scale = out_w / src.width
     img = prepare(load(src.path))
     img = resize(img, scale)
-    out = process(img, P, dpi / P["lpi"], shirt)
+    out = process(img, P, dpi / P["lpi"], shirt, full=(img.width, img.height))
     out = out.copy(xres=dpi / 25.4, yres=dpi / 25.4)
 
     state = {"killed": False}
@@ -340,6 +388,13 @@ def free_space(path: str) -> int:
         return shutil.disk_usage(os.path.dirname(os.path.abspath(path)) or ".").free
     except OSError:
         return -1
+
+
+def material_cost(w_cm, h_cm, film_w_cm, price_m):
+    """Materialkosten nach Fläche (Film + Tinte pauschal im Meterpreis)."""
+    if price_m <= 0 or film_w_cm <= 0:
+        return None
+    return w_cm * h_cm / (film_w_cm * 100) * price_m
 
 
 def dot_info(P, dpi):

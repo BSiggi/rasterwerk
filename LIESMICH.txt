@@ -17,6 +17,21 @@ So geht's
 4. "Exportieren …" -> PNG (Standard) oder TIFF (für sehr große Dateien).
    Die Datei hat nur voll deckende oder ganz transparente Pixel und die DPI eingetragen.
 
+Ausgleich (wichtig für dunkle Shirts)
+-------------------------------------
+Gerasterte und ausgesparte Flächen mischen sich optisch mit dem Shirt. Auf dunklen
+Shirts wirkt das Motiv dadurch dunkler, auf hellen blasser.
+- "Automatisch für Shirtfarbe ausgleichen" stellt passende Werte ein (Shirtfarbe vorher oben wählen).
+- "Abdunklung ausgleichen" gibt den Mitteltönen mehr Punktfläche.
+- "Farben aufhellen" hellt die Druckfarben auf.
+- "Punktzuwachs beim Pressen ausgleichen" macht die Punkte etwas kleiner, falls sie beim Pressen zulaufen.
+
+Weitere Helfer
+--------------
+- "Rand ausblenden": Motiv läuft oval oder rechteckig in Punkten aus (Vintage-Look).
+- "Weiß-Unterbau zeigen": zeigt, wo der RIP Weiß unterlegt.
+- Materialkosten: Filmbreite und Meterpreis eintragen, unten steht dann der Preis pro Motiv.
+
 Große Dateien
 -------------
 - Das Programm liest und schreibt in Streifen. Getestet mit 30 GB (16-Bit-TIFF):

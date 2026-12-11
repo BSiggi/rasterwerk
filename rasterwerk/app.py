@@ -28,9 +28,12 @@ CFG = os.path.join(CFG_DIR, "einstellungen.json")
 SLIDERS = {
     "raster": [("lpi", "Raster (LPI)", 15, 85, 1, ""), ("angle", "Winkel", 0, 90, 0.5, "°")],
     "knock": [("tol", "Toleranz", 0, 60, 1, ""), ("soft", "Übergang", 1, 80, 1, "")],
+    "comp": [("comp", "Abdunklung ausgleichen", 0, 50, 1, ""), ("lift", "Farben aufhellen", 0, 50, 1, "")],
+    "fade": [("fade", "Rand ausblenden", 0, 45, 1, " %")],
     "tone": [("den", "Dichte", -50, 50, 1, ""), ("con", "Kontrast", -50, 50, 1, ""),
              ("mid", "Mitteltöne", -50, 50, 1, ""), ("grain", "Körnung", 0, 60, 1, ""),
-             ("min", "Kleinster Punkt", 0, 30, 1, " %"), ("max", "Ab hier voll", 70, 100, 1, " %")],
+             ("min", "Kleinster Punkt", 0, 30, 1, " %"), ("max", "Ab hier voll", 70, 100, 1, " %"),
+             ("gain", "Punktzuwachs beim Pressen ausgleichen", 0, 25, 1, " %")],
 }
 
 STYLE = f"""
@@ -76,6 +79,19 @@ def np_to_qimage(arr: np.ndarray) -> QImage:
     arr = np.ascontiguousarray(arr)
     h, w = arr.shape[:2]
     return QImage(arr.data, w, h, w * 4, QImage.Format_RGBA8888).copy()
+
+
+_wm_cache = {}
+
+
+def white_mask(img: QImage) -> QImage:
+    """Zeigt, wo der RIP Weiß unterlegt: jedes deckende Pixel in Weiß."""
+    key = img.cacheKey()
+    if key not in _wm_cache:
+        m = img.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+        p = QPainter(m); p.setCompositionMode(QPainter.CompositionMode_SourceIn); p.fillRect(m.rect(), QColor("white")); p.end()
+        _wm_cache.clear(); _wm_cache[key] = m
+    return _wm_cache[key]
 
 
 def checker_brush() -> QBrush:
@@ -175,8 +191,8 @@ class Preview(QWidget):
             return
         if self.mode == "cut":
             r = self.fit_rect()
-            p.fillRect(r, QColor(self.shirt) if self.bg == "shirt" else self._chk)
-            p.drawImage(r, self.orig if self.show_orig else self.proc)
+            p.fillRect(r, QColor(self.shirt) if self.bg != "chk" else self._chk)
+            p.drawImage(r, self.orig if self.show_orig else (white_mask(self.proc) if self.bg == "white" else self.proc))
         elif self.mode == "zoom":
             self.paint_zoom(p)
         else:
@@ -195,11 +211,11 @@ class Preview(QWidget):
         z = self.zoom
         px, py, vw, vh = self.view_region()
         area = QRectF(-px * z, -py * z, ow * z, oh * z).intersected(QRectF(self.rect()))
-        p.fillRect(area, QColor(self.shirt) if self.bg == "shirt" else self._chk)
+        p.fillRect(area, QColor(self.shirt) if self.bg != "chk" else self._chk)
         p.setRenderHint(QPainter.SmoothPixmapTransform, False)
         if self.lupe:
             img, orig, x, y = self.lupe
-            src = orig if self.show_orig else img
+            src = orig if self.show_orig else (white_mask(img) if self.bg == "white" else img)
             p.drawImage(QRectF((x - px) * z, (y - py) * z, img.width() * z, img.height() * z), src)
         else:
             # Platzhalter aus der Übersicht, bis die echten Daten da sind
@@ -342,6 +358,8 @@ class Main(QMainWindow):
             os.makedirs(CFG_DIR, exist_ok=True)
             with open(CFG, "w", encoding="utf-8") as f:
                 json.dump({"params": self.P, "shirt": self.shirt, "presets": self.own,
+                       "film_w": self.film_w.value() if hasattr(self, "film_w") else 60,
+                       "price_m": self.price_m.value() if hasattr(self, "price_m") else 0,
                            "lastdir": self.cfg.get("lastdir", "")}, f, ensure_ascii=False, indent=1)
         except OSError:
             pass
@@ -428,6 +446,17 @@ class Main(QMainWindow):
         for k, l, lo, hi, st, u in SLIDERS["knock"]:
             self.add_slider(kl, k, l, lo, hi, st, u)
         pl.addWidget(self.knock_box)
+        hint("Ausgleich (Raster und ausgesparte Flächen lassen das Motiv dunkler wirken)")
+        for k, l, lo, hi, st, u in SLIDERS["comp"]:
+            self.add_slider(pl, k, l, lo, hi, st, u)
+        b_auto = QPushButton("Automatisch für Shirtfarbe ausgleichen")
+        b_auto.clicked.connect(lambda: self.set_p(**core.auto_comp(self.shirt)))
+        pl.addWidget(b_auto)
+        for k, l, lo, hi, st, u in SLIDERS["fade"]:
+            self.add_slider(pl, k, l, lo, hi, st, u)
+        self.fshape = QComboBox(); self.fshape.addItem("Oval auslaufen", "oval"); self.fshape.addItem("Rechteckig auslaufen", "rect")
+        self.fshape.currentIndexChanged.connect(lambda _: self.set_p(fshape=self.fshape.currentData()))
+        pl.addWidget(self.fshape)
         for k, l, lo, hi, st, u in SLIDERS["tone"]:
             self.add_slider(pl, k, l, lo, hi, st, u)
         hint("Druckfarbe")
@@ -436,6 +465,14 @@ class Main(QMainWindow):
         self.cmode.currentIndexChanged.connect(lambda _: self.set_p(cmode=self.cmode.currentData()))
         self.mono_btn = QPushButton("Farbe …"); self.mono_btn.clicked.connect(self.pick_mono)
         row.addWidget(self.cmode, 1); row.addWidget(self.mono_btn); pl.addLayout(row)
+        head("4. Materialkosten (optional)")
+        row = QHBoxLayout()
+        self.film_w = QDoubleSpinBox(decimals=0, minimum=10, maximum=200, suffix=" cm"); self.film_w.setValue(self.cfg.get("film_w", 60))
+        self.price_m = QDoubleSpinBox(decimals=2, minimum=0, maximum=999, suffix=" €/m"); self.price_m.setValue(self.cfg.get("price_m", 0))
+        self.film_w.setToolTip("Breite deiner Filmrolle"); self.price_m.setToolTip("Was dich ein laufender Meter fertig gedruckter Film kostet (0 = aus)")
+        self.film_w.valueChanged.connect(self.sync); self.price_m.valueChanged.connect(self.sync)
+        row.addWidget(QLabel("Film")); row.addWidget(self.film_w); row.addWidget(QLabel("Preis")); row.addWidget(self.price_m)
+        pl.addLayout(row)
         b_reset = QPushButton("Alles zurücksetzen"); b_reset.clicked.connect(lambda: self.apply_preset(0))
         pl.addSpacing(10); pl.addWidget(b_reset)
         tip = hint("Tipp: Weiß-Unterbau und Choke stellst du im RIP ein (Start: 0,1 mm Choke). "
@@ -462,7 +499,7 @@ class Main(QMainWindow):
             b.setStyleSheet(f"background:{c}"); b.setProperty("col", c); self.sw_grp.addButton(b); bl.addWidget(b)
         self.sw_grp.buttonClicked.connect(lambda b: self.set_shirt(b.property("col")))
         b_cs = QPushButton("Eigene …"); b_cs.clicked.connect(self.pick_shirt); bl.addWidget(b_cs)
-        self.bg_box = QComboBox(); self.bg_box.addItem("Karo dahinter", "chk"); self.bg_box.addItem("Shirtfarbe dahinter", "shirt")
+        self.bg_box = QComboBox(); self.bg_box.addItem("Karo dahinter", "chk"); self.bg_box.addItem("Shirtfarbe dahinter", "shirt"); self.bg_box.addItem("Weiß-Unterbau zeigen", "white")
         self.bg_box.currentIndexChanged.connect(self.on_bg); bl.addWidget(self.bg_box)
         bl.addStretch()
         self.b_orig = QPushButton("Original zeigen"); self.b_orig.setToolTip("Gedrückt halten (oder Leertaste)")
@@ -492,6 +529,8 @@ class Main(QMainWindow):
             b.setChecked(b.property("col") == self.shirt)
         self.knock.blockSignals(True); self.knock.setCurrentIndex(self.knock.findData(self.P["knock"])); self.knock.blockSignals(False)
         self.knock_box.setVisible(self.P["knock"] != "off")
+        self.fshape.blockSignals(True); self.fshape.setCurrentIndex(self.fshape.findData(self.P.get("fshape", "oval"))); self.fshape.blockSignals(False)
+        self.fshape.setVisible(self.P.get("fade", 0) > 0)
         self.cmode.blockSignals(True); self.cmode.setCurrentIndex(self.cmode.findData(self.P["cmode"])); self.cmode.blockSignals(False)
         self.mono_btn.setVisible(self.P["cmode"] == "mono")
         self.mono_btn.setStyleSheet(f"border-left: 14px solid {self.P['mono']}")
@@ -641,6 +680,9 @@ class Main(QMainWindow):
             parts.append(warn(f"Vorlage wird {f(up, 1)}-fach hochgerechnet"))
         if self.dpi / P["lpi"] < 3:
             parts.append(warn("Raster zu fein für diese Auflösung"))
+        cost = core.material_cost(self.w_cm.value(), hcm, self.film_w.value(), self.price_m.value())
+        if cost is not None:
+            parts.append(f"Material ≈ {f(cost)} €")
         est = core.estimate_bytes(ow, oh, "png")
         parts.append(f"Export ca. {f(est / 1e9)} GB")
         self.info.setText(" · ".join(parts))
@@ -709,7 +751,7 @@ class Main(QMainWindow):
 
         def job():
             try:
-                out = core.process(core.from_numpy(arr), P, cell, shirt, simulate=simulate)
+                out = core.process(core.from_numpy(arr), P, cell, shirt, simulate=simulate)  # volle Größe = Vorschau
                 self.bus.preview_done.emit(g, core.to_numpy(out), simulate)
             except Exception:  # noqa: BLE001
                 traceback.print_exc()
@@ -746,7 +788,7 @@ class Main(QMainWindow):
                 if need_new:
                     b = (core.read_band(src, scale, y0, y1, x0, x1), x0, y0)
                 arr, bx, by = b
-                out = core.process(core.from_numpy(arr), P, dpi / P["lpi"], shirt, ox=bx, oy=by)
+                out = core.process(core.from_numpy(arr), P, dpi / P["lpi"], shirt, ox=bx, oy=by, full=(ow, oh))
                 self.bus.lupe_done.emit(g, (b, core.to_numpy(out)))
             except Exception:  # noqa: BLE001
                 traceback.print_exc()
