@@ -270,6 +270,8 @@ def process(img: pyvips.Image, P: dict, cell: float, shirt="#141414", ox=0, oy=0
     if d_mm > 0 and d_mm * pxmm >= 2:
         # Detailschutz: dünne Linien und Schrift voll drucken statt rastern
         k = int(round(d_mm * pxmm)) | 1
+        # Zwischenergebnis puffern, damit die Morphologie die Vorstufen nicht mehrfach rechnet
+        c = c.tilecache(tile_width=256, tile_height=64, max_tiles=4 * (w // 256 + 2), access="sequential", threaded=True)
         thin = thin_mask((c >= 0.5).ifthenelse(255, 0).cast("uchar"), k)
         c = thin.ifthenelse(1, c)
 
@@ -282,7 +284,8 @@ def process(img: pyvips.Image, P: dict, cell: float, shirt="#141414", ox=0, oy=0
         rgb = (pyvips.Image.black(w, h) + hex_rgb(P["mono"])).cast("uchar")
     elif P.get("lift"):
         e = 1 / (1 + P["lift"] / 50)
-        rgb = ((rgb.cast("float") / 255) ** e * 255).cast("uchar")
+        lut = pyvips.Image.identity() / 255.0
+        rgb = rgb.maplut(((lut ** e) * 255).cast("uchar"))       # Tabelle statt Rechnen je Pixel
     return rgb.bandjoin(alpha).copy(interpretation="srgb")
 
 
