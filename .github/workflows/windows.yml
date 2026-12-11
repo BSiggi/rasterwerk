@@ -1,0 +1,34 @@
+name: Windows-Paket bauen und testen
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Paket bauen
+        run: python tools/build_windows.py
+      - name: Selbsttest mit dem fertigen Paket (inkl. 5-GB-Datei und Fenster)
+        shell: cmd
+        run: |
+          cd dist\Rasterwerk
+          set QT_QPA_PLATFORM=offscreen
+          python\python.exe app\tests\selbsttest.py --fenster --gross 5 --ordner %RUNNER_TEMP%\rwtest
+      - name: Kommandozeile testen
+        shell: cmd
+        run: |
+          cd dist\Rasterwerk
+          python\python.exe app\rasterwerk_start.py --export Beispielmotiv.png %RUNNER_TEMP%\rwtest\cli.png --preset "Vintage grob"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rasterwerk-Windows
+          path: dist/Rasterwerk-Windows.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bildschirmfotos
+          path: ${{ runner.temp }}/rwtest/fenster_*.png

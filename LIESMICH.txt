@@ -1,0 +1,36 @@
+RASTERWERK – Halbton für DTF
+============================
+
+Starten
+-------
+1. Den ganzen ZIP-Ordner entpacken (z. B. nach C:\Rasterwerk). Nicht direkt aus dem ZIP starten.
+2. Doppelklick auf "Rasterwerk.exe".
+   Beim ersten Start fragt Windows evtl. nach ("Windows hat den PC geschützt"):
+   "Weitere Informationen" -> "Trotzdem ausführen". Das Programm ist nicht signiert.
+
+So geht's
+---------
+1. "Bild öffnen …" oder Datei ins Fenster ziehen (PNG, TIFF/BigTIFF, JPG, WEBP, HEIC).
+2. Preset anklicken (z. B. "Vintage grob" oder "Dunkles Shirt").
+3. Ansicht prüfen: Freigestellt, Lupe (ins Bild klicken), Auf Shirt.
+   "Original zeigen" oder Leertaste gedrückt halten = Vorher/Nachher.
+4. "Exportieren …" -> PNG (Standard) oder TIFF (für sehr große Dateien).
+   Die Datei hat nur voll deckende oder ganz transparente Pixel und die DPI eingetragen.
+
+Große Dateien
+-------------
+- Das Programm liest und schreibt in Streifen. Getestet mit 30 GB (16-Bit-TIFF):
+  Export in rund 2 Minuten, unter 0,5 GB Arbeitsspeicher.
+- Beim Öffnen wird die Datei einmal komplett gelesen (Vorschau), das dauert bei 30 GB etwa 1 Minute.
+- Die Lupe liest Originaldaten. Weit unten in sehr großen Dateien kann das einige Sekunden dauern.
+- Genug freien Speicherplatz auf dem Ziellaufwerk einplanen (Anzeige "Export ca." unten).
+
+Mehrere Dateien
+---------------
+"Mehrere Dateien …" exportiert viele Bilder mit den aktuellen Einstellungen in Originalgröße.
+
+Selbsttest
+----------
+"Selbsttest.bat" prüft das Programm auf diesem PC (Dauer unter 1 Minute).
+
+Einstellungen und eigene Presets liegen in  %USERPROFILE%\.rasterwerk\einstellungen.json
