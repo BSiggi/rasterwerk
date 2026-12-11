@@ -1,0 +1,14 @@
+Lizenzhinweise – mitgelieferte Fremdsoftware in SB Rasterwerk
+=============================================================
+
+SB Rasterwerk selbst: Eigentum von SB Druck.
+
+Mitgeliefert und unverändert verwendet (dynamisch eingebunden, austauschbar):
+- Python 3.12 (Python Software Foundation License)       -> Python_LICENSE.txt
+- Qt 6 / PySide6 / Shiboken6 6.12 (LGPL-3.0)              -> https://www.qt.io/licensing, Quelltext: https://code.qt.io
+- libvips 8.18 (LGPL-2.1-or-later), über pyvips-binary   -> https://github.com/libvips/libvips
+  inkl. der Bildbibliotheken von libvips (libpng, libtiff, libjpeg-turbo, libwebp, libheif u. a., jeweils freie Lizenzen)
+- pyvips (MIT), numpy (BSD-3-Clause), cffi (MIT), pycparser (BSD-3-Clause) -> Dateien in diesem Ordner
+
+Die LGPL-Bibliotheken liegen als eigene DLL-Dateien im Ordner python\Lib\site-packages und dürfen durch eigene
+Fassungen ersetzt werden.

@@ -74,6 +74,7 @@ def main():
             pkg = os.path.relpath(lic, site).split(os.sep)[0].split("-")[0]
             shutil.copy(lic, os.path.join(lz, f"{pkg}_{os.path.basename(lic)}"))
     shutil.copy(os.path.join(OUT, "python", "LICENSE.txt"), os.path.join(lz, "Python_LICENSE.txt"))
+    shutil.copy(os.path.join(ROOT, "tools", "LIZENZHINWEIS.txt"), os.path.join(lz, "LIESMICH-Lizenzen.txt"))
     shutil.copy(os.path.join(ROOT, "Beispielmotiv.png"), OUT)
     with open(os.path.join(OUT, "Selbsttest.bat"), "w", newline="\r\n") as f:
         f.write('@echo off\r\ncd /d "%~dp0"\r\npython\\python.exe app\\tests\\selbsttest.py --fenster %*\r\npause\r\n')
