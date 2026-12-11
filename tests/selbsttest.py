@@ -104,6 +104,7 @@ def main():
         else:
             ok_ &= open(gp, "rb").read(5) == b"%PDF-"
         check(ok_, f"Gang-Sheet als {fmt.upper()} exportiert")
+    check(not [n for n in os.listdir(d) if n.startswith("rasterwerk_bogen") or n.endswith((".teil", ".v"))], "Gang-Sheet: Zwischendateien aufgeräumt")
     if a.gross:
         side = int((a.gross * 1e9 / 8) ** 0.5)
         p = pyvips.Image.perlin(side, side, cell_size=1500, uchar=False)

@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import os
 import tempfile
+import time
 import zlib
 from dataclasses import dataclass, field
 
@@ -192,8 +193,10 @@ def build(items, sheet: Sheet, raster: dict | None = None, shirt="#141414", work
         img.write_to_file(f)
         if rot:
             f2 = os.path.join(workdir, f"m{i}_r.v")
-            pyvips.Image.new_from_file(f).rot90().write_to_file(f2)
-            os.remove(f); f = f2
+            tmp = pyvips.Image.new_from_file(f)
+            tmp.rot90().write_to_file(f2)
+            del tmp                      # Datei bleibt bis zum Aufräumen liegen (Windows sperrt offene Dateien)
+            f = f2
         rendered[key] = f
         if progress:
             progress(30 * (n + 1) / len(keys))
@@ -210,13 +213,37 @@ def build(items, sheet: Sheet, raster: dict | None = None, shirt="#141414", work
 
 def export(items, sheet: Sheet, out_path: str, fmt="png", raster=None, shirt="#141414",
            progress=None, cancel=lambda: False):
-    import shutil
     workdir = tempfile.mkdtemp(prefix="rasterwerk_bogen_", dir=os.path.dirname(os.path.abspath(out_path)))
     try:
         img = build(items, sheet, raster, shirt, workdir, progress, cancel)
         _save(img, sheet, out_path, fmt, progress, cancel)
+        del img
     finally:
-        shutil.rmtree(workdir, ignore_errors=True)
+        _cleanup(workdir)
+
+
+def _release():
+    """libvips gibt offene Zwischendateien frei (wichtig unter Windows)."""
+    import gc
+    gc.collect()
+    pyvips.cache_set_max(0)
+    pyvips.cache_set_max(100)
+
+
+def _cleanup(path):
+    import shutil
+    for _ in range(10):
+        _release()
+        if os.path.isdir(path):
+            shutil.rmtree(path, ignore_errors=True)
+        elif os.path.exists(path):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        if not os.path.exists(path):
+            return
+        time.sleep(0.3)
 
 
 def _save(img, sheet, out_path, fmt, progress, cancel):
@@ -247,7 +274,7 @@ def _save(img, sheet, out_path, fmt, progress, cancel):
                     raise core.Cancelled()
                 write_pdf(raw.name, tmp, sheet.dpi, progress, cancel)
             finally:
-                os.remove(raw.name)
+                _cleanup(raw.name)
         os.replace(tmp, out_path)
     except pyvips.Error:
         if state["killed"]:
@@ -255,7 +282,7 @@ def _save(img, sheet, out_path, fmt, progress, cancel):
         raise
     finally:
         if os.path.exists(tmp):
-            os.remove(tmp)
+            _cleanup(tmp)
 
 
 def write_pdf(raw_path, out_path, dpi, progress=None, cancel=lambda: False):
@@ -307,6 +334,7 @@ def write_pdf(raw_path, out_path, dpi, progress=None, cancel=lambda: False):
         for i in range(1, n):
             f.write(f"{offs[i]:010d} 00000 n \n".encode())
         f.write(f"trailer\n<< /Size {n} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
+    del im
 
 
 def thumb(path: str, size=320) -> np.ndarray:
