@@ -26,6 +26,18 @@ Shirts wirkt das Motiv dadurch dunkler, auf hellen blasser.
 - "Farben aufhellen" hellt die Druckfarben auf.
 - "Punktzuwachs beim Pressen ausgleichen" macht die Punkte etwas kleiner, falls sie beim Pressen zulaufen.
 
+Automatik (alles zusätzlich, die Regler bleiben immer frei einstellbar)
+-----------------------------------------------------------------------
+- Auto-Erkennung: Beim Öffnen erkennt Rasterwerk den Hintergrund (transparent, weiß, schwarz,
+  einfarbig) und schlägt Einstellungen vor. "Übernehmen" oder "Ignorieren". Wer will, hakt
+  "Vorschläge immer automatisch übernehmen" an.
+- Hot-Folder: Ordner überwachen. Bilder in den Eingang legen, Rasterwerk rastert sie mit den
+  gespeicherten Einstellungen und legt sie im Ausgang ab, Originale wandern nach "erledigt".
+  Ohne Fenster (z. B. auf einem Produktions-PC):  python\python.exe app\rasterwerk_start.py --hotfolder
+- Detailschutz: dünne Linien und Schrift (bis zur eingestellten Breite, Standard 0,5 mm) bleiben voll
+  statt gerastert zu werden. Regler auf 0 = aus.
+- Kunden-Mockup: speichert das Motiv auf 4 Shirtfarben als JPG zum Verschicken.
+
 Weitere Helfer
 --------------
 - "Rand ausblenden": Motiv läuft oval oder rechteckig in Punkten aus (Vintage-Look).

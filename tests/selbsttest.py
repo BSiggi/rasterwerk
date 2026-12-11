@@ -64,6 +64,26 @@ def main():
         check(False, "Abbrechen")
     except core.Cancelled:
         check(not os.path.exists(os.path.join(d, "abbruch.png")) and not os.path.exists(os.path.join(d, "abbruch.png.teil")), "Abbrechen räumt auf")
+    # Detailschutz: 3-px-Linie bleibt voll, Fläche wird gerastert
+    w, h = 1200, 400
+    m = pyvips.Image.black(w, h).draw_rect(255, 100, 100, 400, 200, fill=True).draw_rect(255, 600, 190, 500, 3, fill=True)
+    rgba = (pyvips.Image.black(w, h) + [200, 50, 50]).cast("uchar").bandjoin(m.cast("uchar")).copy(interpretation="srgb")
+    P = core.preset_params(0); P["den"] = -30; P["detail"] = 0.5
+    o = core.to_numpy(core.process(rgba, P, 300 / 45))
+    check(o[190:193, 600:1100, 3].mean() == 255 and o[150:250, 150:450, 3].mean() < 230, "Detailschutz: dünne Linie voll, Fläche gerastert")
+    # Auto-Erkennung
+    jpg = core.to_numpy(core.prepare(pyvips.Image.new_from_file(os.path.join(d, "motiv_8.jpg"))))
+    wh = jpg.copy(); wh[...] = 255; wh[200:700, 300:900, :3] = 30
+    check(core.analyze(wh)["kind"] == "white" and core.analyze(jpg)["kind"] in ("black", "color"), "Auto-Erkennung: weißer und dunkler Hintergrund")
+    # Hot-Folder
+    from rasterwerk.hotfolder import HotFolder
+    hin, hout = os.path.join(d, "hot_ein"), os.path.join(d, "hot_aus")
+    os.makedirs(hin, exist_ok=True); os.makedirs(hout, exist_ok=True)
+    motif(os.path.join(hin, "auftrag.png"))
+    hf = HotFolder([dict(inp=hin, out=hout, P=core.preset_params(1), name="Vintage", shirt="#141414", fmt="png")], on_event=lambda t: None)
+    hf.scan_once(wait_stable=False)
+    check(os.path.exists(os.path.join(hout, "auftrag_raster.png")) and os.path.exists(os.path.join(hin, "erledigt", "auftrag.png")),
+          "Hot-Folder: Datei automatisch gerastert, Original nach „erledigt“")
     if a.gross:
         side = int((a.gross * 1e9 / 8) ** 0.5)
         p = pyvips.Image.perlin(side, side, cell_size=1500, uchar=False)
@@ -92,6 +112,8 @@ def main():
         w.lupe_at(0.5, 0.3); until(lambda: w.pv.lupe is not None and not w.pv.lupe_busy); until(lambda: False, 0.5)
         w.grab().save(os.path.join(d, "fenster_lupe.png"))
         w.set_view("shirt"); until(lambda: False, 1.0); w.grab().save(os.path.join(d, "fenster_shirt.png"))
+        mk = os.path.join(d, "fenster_mockup.jpg"); w.render_mockup([w.shirt, "#f4f4f1", "#1c2541"]).save(mk, "JPG", 90)
+        check(os.path.getsize(mk) > 20000, "Kunden-Mockup als JPG")
         out = os.path.join(d, "fenster_export.png"); w.run_export(out, "png"); until(lambda: not w.exporting)
         check(os.path.exists(out) and verify(out, 1200, 900, 300)[0], "Fenster: Vorschau, Lupe, Shirt und Export")
         w.close()

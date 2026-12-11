@@ -17,8 +17,24 @@ def main():
     ap.add_argument("--breite-cm", type=float, help="Druckbreite (Standard: Originalgröße)")
     ap.add_argument("--dpi", type=float)
     ap.add_argument("--shirt", default="#141414")
+    ap.add_argument("--hotfolder", action="store_true", help="Hot-Folder aus den gespeicherten Einstellungen ohne Fenster laufen lassen")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=WERT", help="z. B. lpi=40 shape=line")
     a = ap.parse_args()
+
+    if a.hotfolder:
+        import json, time as _t
+        from .hotfolder import HotFolder
+        cfg = os.path.join(os.path.expanduser("~"), ".rasterwerk", "einstellungen.json")
+        rules = json.load(open(cfg, encoding="utf-8")).get("hot", []) if os.path.exists(cfg) else []
+        if not rules:
+            sys.exit("Keine Hot-Folder eingerichtet (im Programm unter „Hot-Folder …“).")
+        hf = HotFolder(rules); hf.start()
+        try:
+            while True:
+                _t.sleep(1)
+        except KeyboardInterrupt:
+            hf.stop()
+        return
 
     if not a.export:
         from PySide6.QtCore import QTimer  # noqa: F401

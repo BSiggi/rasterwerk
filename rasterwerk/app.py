@@ -14,12 +14,13 @@ import numpy as np
 from PySide6.QtCore import QLocale, QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (QAction, QBrush, QColor, QIcon, QImage, QKeySequence, QLinearGradient,
                            QPainter, QPainterPath, QPalette, QPen, QPixmap, QShortcut)
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QColorDialog, QComboBox, QDoubleSpinBox,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog, QHeaderView, QPlainTextEdit, QTableWidget, QTableWidgetItem, QColorDialog, QComboBox, QDoubleSpinBox,
                                QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMessageBox, QProgressDialog, QPushButton, QScrollArea,
                                QSizePolicy, QSlider, QVBoxLayout, QWidget)
 
 from . import core
+from .hotfolder import HotFolder
 
 ACC = "#d4006f"
 CFG_DIR = os.path.join(os.path.expanduser("~"), ".rasterwerk")
@@ -33,7 +34,8 @@ SLIDERS = {
     "tone": [("den", "Dichte", -50, 50, 1, ""), ("con", "Kontrast", -50, 50, 1, ""),
              ("mid", "Mitteltöne", -50, 50, 1, ""), ("grain", "Körnung", 0, 60, 1, ""),
              ("min", "Kleinster Punkt", 0, 30, 1, " %"), ("max", "Ab hier voll", 70, 100, 1, " %"),
-             ("gain", "Punktzuwachs beim Pressen ausgleichen", 0, 25, 1, " %")],
+             ("gain", "Punktzuwachs beim Pressen ausgleichen", 0, 25, 1, " %"),
+             ("detail", "Details schützen bis (Linien/Schrift)", 0, 2, 0.1, " mm")],
 }
 
 STYLE = f"""
@@ -114,6 +116,38 @@ def shirt_path() -> tuple[QPainterPath, QPainterPath]:
     return s, n
 
 
+def paint_shirt(p, W, H, color, img, out_cm, out_size, shirt, neck, noise, rect):
+    k = min(W, H) / 100 * 0.96
+    p.save()
+    p.translate((W - 100 * k) / 2, (H - 100 * k) / 2)
+    p.scale(k, k)
+    p.setPen(Qt.NoPen)
+    p.fillPath(shirt, QColor(color))
+    p.save()
+    p.setClipPath(shirt)
+    uw = out_cm / 1.05
+    uh = uw * out_size[1] / out_size[0]
+    p.setRenderHint(QPainter.SmoothPixmapTransform, True)
+    p.drawImage(QRectF(50 - uw / 2, 20, uw, uh), img)
+    p.setCompositionMode(QPainter.CompositionMode_Overlay)
+    p.setOpacity(0.35)
+    p.save(); p.resetTransform(); p.fillRect(rect, noise); p.restore()
+    p.setCompositionMode(QPainter.CompositionMode_SourceOver)
+    p.setOpacity(1)
+    g = QLinearGradient(0, 0, 100, 0)
+    for pos, col in ((0, QColor(0, 0, 0, 14)), (0.23, QColor(0, 0, 0, 40)), (0.36, QColor(0, 0, 0, 0)),
+                     (0.5, QColor(255, 255, 255, 6)), (0.64, QColor(0, 0, 0, 0)), (0.77, QColor(0, 0, 0, 40)),
+                     (1, QColor(0, 0, 0, 14))):
+        g.setColorAt(pos, col)
+    p.fillRect(QRectF(0, 0, 100, 100), g)
+    p.fillPath(neck, QColor(0, 0, 0, 90))
+    p.restore()
+    pen = QPen(QColor(0, 0, 0, 64)); pen.setWidthF(0.4)
+    p.setPen(pen); p.setBrush(Qt.NoBrush); p.drawPath(shirt)
+    p.drawLine(QPointF(23, 34), QPointF(20, 10)); p.drawLine(QPointF(77, 34), QPointF(80, 10))
+    p.restore()
+
+
 class Bus(QObject):
     preview_done = Signal(int, object, bool)
     lupe_done = Signal(int, object)
@@ -121,6 +155,7 @@ class Bus(QObject):
     failed = Signal(str)
     progress = Signal(float)
     exported = Signal(str, float)
+    hot_event = Signal(str)
 
 
 # ------------------------------------------------------------------ Vorschau
@@ -223,32 +258,8 @@ class Preview(QWidget):
             p.drawImage(QRectF(-px * z, -py * z, ow * z, oh * z), self.orig if self.show_orig else self.proc)
 
     def paint_shirt(self, p: QPainter):
-        W, H = self.width(), self.height()
-        k = min(W, H) / 100 * 0.96
-        p.translate((W - 100 * k) / 2, (H - 100 * k) / 2)
-        p.scale(k, k)
-        p.setPen(Qt.NoPen)
-        p.fillPath(self._shirt, QColor(self.shirt))
-        p.save()
-        p.setClipPath(self._shirt)
-        uw = self.out_cm / 1.05
-        uh = uw * self.out_size[1] / self.out_size[0]
-        p.drawImage(QRectF(50 - uw / 2, 20, uw, uh), self.orig if self.show_orig else self.proc)
-        p.setCompositionMode(QPainter.CompositionMode_Overlay)
-        p.setOpacity(0.35)
-        p.save(); p.resetTransform(); p.fillRect(self.rect(), self._noise); p.restore()
-        p.setCompositionMode(QPainter.CompositionMode_SourceOver)
-        p.setOpacity(1)
-        g = QLinearGradient(23, 0, 77, 0)
-        for pos, col in ((0, QColor(0, 0, 0, 56)), (0.25, QColor(0, 0, 0, 0)), (0.5, QColor(255, 255, 255, 6)),
-                         (0.75, QColor(0, 0, 0, 0)), (1, QColor(0, 0, 0, 56))):
-            g.setColorAt(pos, col)
-        p.fillRect(QRectF(0, 0, 100, 100), g)
-        p.fillPath(self._neck, QColor(0, 0, 0, 90))
-        p.restore()
-        pen = QPen(QColor(0, 0, 0, 64)); pen.setWidthF(0.4)
-        p.setPen(pen); p.setBrush(Qt.NoBrush); p.drawPath(self._shirt)
-        p.drawLine(QPointF(23, 34), QPointF(20, 10)); p.drawLine(QPointF(77, 34), QPointF(80, 10))
+        paint_shirt(p, self.width(), self.height(), self.shirt, self.orig if self.show_orig else self.proc,
+                    self.out_cm, self.out_size, self._shirt, self._neck, self._noise, self.rect())
 
     # Maus
     def mousePressEvent(self, e):
@@ -313,6 +324,87 @@ class SliderRow(QWidget):
         self.changed.emit(self.key, v)
 
 
+# ------------------------------------------------------------------ Hot-Folder-Fenster
+class HotDialog(QDialog):
+    def __init__(self, main):
+        super().__init__(main)
+        self.main = main
+        self.setWindowTitle("Hot-Folder – automatische Ordner")
+        self.resize(900, 520)
+        lay = QVBoxLayout(self)
+        info = QLabel("Jede Zeile ist ein überwachter Ordner. Lege Bilder in den Eingang, Rasterwerk rastert sie mit den "
+                      "gespeicherten Einstellungen in Originalgröße und legt sie im Ausgang ab. Originale wandern nach "
+                      "„erledigt“. Das Programm muss dafür geöffnet bleiben.")
+        info.setWordWrap(True); lay.addWidget(info)
+        self.tab = QTableWidget(0, 4); self.tab.setHorizontalHeaderLabels(["Eingang", "Ausgang", "Einstellungen", "Shirt"])
+        self.tab.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch); self.tab.setSelectionBehavior(QTableWidget.SelectRows)
+        lay.addWidget(self.tab, 1)
+        row = QHBoxLayout()
+        self.src_box = QComboBox(); self.src_box.addItem("Aktuelle Einstellungen", None)
+        for i, (n, _, _) in enumerate(core.PRESETS):
+            self.src_box.addItem(f"Preset: {n}", ("pre", i))
+        for o in main.own:
+            self.src_box.addItem(f"Eigenes: {o['n']}", ("own", o["n"]))
+        b_add = QPushButton("Ordner hinzufügen …"); b_add.clicked.connect(self.add)
+        b_del = QPushButton("Entfernen"); b_del.clicked.connect(self.remove)
+        row.addWidget(QLabel("Mit:")); row.addWidget(self.src_box, 1); row.addWidget(b_add); row.addWidget(b_del)
+        lay.addLayout(row)
+        row = QHBoxLayout()
+        self.b_run = QPushButton("Starten"); self.b_run.setObjectName("pri"); self.b_run.clicked.connect(self.toggle)
+        row.addStretch(); row.addWidget(self.b_run); lay.addLayout(row)
+        self.log = QPlainTextEdit(readOnly=True); self.log.setMaximumHeight(150); lay.addWidget(self.log)
+        self.hf = None
+        main.bus.hot_event.connect(self.on_event)
+        self.fill()
+
+    def rules(self):
+        return self.main.cfg.setdefault("hot", [])
+
+    def fill(self):
+        self.tab.setRowCount(0)
+        for r in self.rules():
+            i = self.tab.rowCount(); self.tab.insertRow(i)
+            for j, v in enumerate((r["inp"], r["out"], r.get("name", ""), r.get("shirt", ""))):
+                it = QTableWidgetItem(v); it.setFlags(it.flags() & ~Qt.ItemIsEditable); self.tab.setItem(i, j, it)
+
+    def add(self):
+        inp = QFileDialog.getExistingDirectory(self, "Eingangsordner wählen")
+        if not inp:
+            return
+        out = QFileDialog.getExistingDirectory(self, "Ausgangsordner wählen", inp)
+        if not out:
+            return
+        if os.path.abspath(out) == os.path.abspath(inp):
+            QMessageBox.warning(self, core.APP_NAME, "Eingang und Ausgang müssen verschiedene Ordner sein."); return
+        d = self.src_box.currentData()
+        if d is None:
+            P, name = dict(self.main.P), "Aktuelle Einstellungen"
+        elif d[0] == "pre":
+            P, name = core.preset_params(d[1]), core.PRESETS[d[1]][0]
+        else:
+            o = next(o for o in self.main.own if o["n"] == d[1]); P, name = dict(o["p"]), o["n"]
+        self.rules().append(dict(inp=inp, out=out, P=P, name=name, shirt=self.main.shirt, fmt="png"))
+        self.main.save_cfg(); self.fill()
+
+    def remove(self):
+        rows = sorted({i.row() for i in self.tab.selectedIndexes()}, reverse=True)
+        for r in rows:
+            del self.rules()[r]
+        self.main.save_cfg(); self.fill()
+
+    def toggle(self):
+        if self.hf and self.hf.running:
+            self.hf.stop(); self.b_run.setText("Starten"); return
+        if not self.rules():
+            QMessageBox.information(self, core.APP_NAME, "Bitte zuerst einen Ordner hinzufügen."); return
+        self.hf = HotFolder(self.rules(), on_event=self.main.bus.hot_event.emit)
+        self.hf.start(); self.b_run.setText("Anhalten")
+
+    def on_event(self, t):
+        self.log.appendPlainText(time.strftime("%H:%M:%S ") + t)
+        self.main.statusBar().showMessage("Hot-Folder: " + t, 5000)
+
+
 # ------------------------------------------------------------------ Hauptfenster
 class Main(QMainWindow):
     def __init__(self):
@@ -360,6 +452,7 @@ class Main(QMainWindow):
                 json.dump({"params": self.P, "shirt": self.shirt, "presets": self.own,
                        "film_w": self.film_w.value() if hasattr(self, "film_w") else 60,
                        "price_m": self.price_m.value() if hasattr(self, "price_m") else 0,
+                       "auto_apply": self.cfg.get("auto_apply", False), "hot": self.cfg.get("hot", []),
                            "lastdir": self.cfg.get("lastdir", "")}, f, ensure_ascii=False, indent=1)
         except OSError:
             pass
@@ -377,8 +470,22 @@ class Main(QMainWindow):
         self.b_exp = QPushButton("Exportieren …", objectName="pri"); self.b_exp.clicked.connect(self.export_dialog)
         b_batch = QPushButton("Mehrere Dateien …"); b_batch.setToolTip("Viele Dateien mit den aktuellen Einstellungen in Originalgröße exportieren")
         b_batch.clicked.connect(self.batch_dialog)
-        th.addWidget(b_open); th.addWidget(b_batch); th.addWidget(self.b_exp)
+        b_hot = QPushButton("Hot-Folder …"); b_hot.setToolTip("Ordner überwachen und neue Dateien automatisch rastern")
+        b_hot.clicked.connect(self.hot_dialog)
+        b_mock = QPushButton("Kunden-Mockup …"); b_mock.setToolTip("Motiv auf mehreren Shirtfarben als JPG speichern")
+        b_mock.clicked.connect(self.mockup_dialog)
+        th.addWidget(b_open); th.addWidget(b_batch); th.addWidget(b_hot); th.addWidget(b_mock); th.addWidget(self.b_exp)
         v.addWidget(top)
+        self.sug = QWidget(); self.sug.setStyleSheet("background:#2a1f2a;")
+        sl_ = QHBoxLayout(self.sug); sl_.setContentsMargins(14, 6, 14, 6)
+        self.sug_text = QLabel(); self.sug_text.setWordWrap(True)
+        self.sug_apply = QPushButton("Übernehmen"); self.sug_apply.setObjectName("pri"); self.sug_apply.clicked.connect(self.apply_suggestion)
+        b_ign = QPushButton("Ignorieren"); b_ign.clicked.connect(lambda: self.sug.hide())
+        self.auto_cb = QCheckBox("Vorschläge immer automatisch übernehmen"); self.auto_cb.setChecked(self.cfg.get("auto_apply", False))
+        self.auto_cb.toggled.connect(lambda v: (self.cfg.__setitem__("auto_apply", v), self.save_cfg()))
+        sl_.addWidget(self.sug_text, 1); sl_.addWidget(self.auto_cb); sl_.addWidget(self.sug_apply); sl_.addWidget(b_ign)
+        self.sug.hide(); self.suggestion = None
+        v.addWidget(self.sug)
 
         body = QHBoxLayout(); body.setSpacing(0); v.addLayout(body, 1)
 
@@ -734,7 +841,64 @@ class Main(QMainWindow):
         self.w_cm.blockSignals(True); self.w_cm.setValue(round(src.width / src.dpi * 2.54, 1)); self.w_cm.blockSignals(False)
         self.on_size()
         self.pv.center_on(0.5, 0.5)
+        self.suggestion = core.analyze(arr)
+        if self.suggestion["params"] or self.suggestion.get("shirt"):
+            if self.cfg.get("auto_apply"):
+                self.apply_suggestion()
+                self.statusBar().showMessage("Automatisch übernommen: " + self.suggestion["text"], 8000)
+            else:
+                self.sug_text.setText(self.suggestion["text"] + "  Deine Regler bleiben frei einstellbar.")
+                self.sug_apply.show(); self.sug.show()
+        elif self.suggestion["kind"] == "photo":
+            self.sug_text.setText(self.suggestion["text"]); self.sug_apply.hide(); self.sug.show()
+        else:
+            self.sug.hide()
         self.refresh()
+
+    def apply_suggestion(self):
+        s = self.suggestion or {}
+        if s.get("shirt"):
+            self.set_shirt(s["shirt"])
+        if s.get("params"):
+            self.set_p(**s["params"])
+        self.sug.hide()
+
+    # Hot-Folder
+    def hot_dialog(self):
+        if not hasattr(self, "hot_dlg"):
+            self.hot_dlg = HotDialog(self)
+        self.hot_dlg.show(); self.hot_dlg.raise_()
+
+    # Kunden-Mockup
+    def render_mockup(self, colors, size=900) -> QImage:
+        n = len(colors)
+        img = QImage(size * n, size + 70, QImage.Format_RGB32)
+        img.fill(QColor("#ecebe6"))
+        p = QPainter(img); p.setRenderHint(QPainter.Antialiasing)
+        for i, c in enumerate(colors):
+            p.save(); p.translate(i * size, 0)
+            paint_shirt(p, size, size, c, self.pv.proc, self.pv.out_cm, self.pv.out_size,
+                        self.pv._shirt, self.pv._neck, self.pv._noise, QRectF(0, 0, size, size).toRect())
+            p.restore()
+        p.setPen(QColor("#55575d"))
+        f = p.font(); f.setPixelSize(22); p.setFont(f)
+        name = os.path.basename(self.src.path) if self.src else ""
+        p.drawText(QRectF(20, size + 10, size * n - 40, 50), Qt.AlignVCenter | Qt.AlignLeft,
+                   f"{name}  ·  Druckbreite {self.w_cm.value():.1f} cm".replace(f"{self.w_cm.value():.1f}", f"{self.w_cm.value():.1f}".replace(".", ",")))
+        p.end()
+        return img
+
+    def mockup_dialog(self):
+        if self.pv.proc is None:
+            return
+        base = os.path.splitext(os.path.basename(self.src.path))[0]
+        path, _ = QFileDialog.getSaveFileName(self, "Kunden-Mockup speichern",
+                                              os.path.join(os.path.dirname(self.src.path), f"{base}_mockup.jpg"), "JPG (*.jpg)")
+        if not path:
+            return
+        cols = [self.shirt] + [c for _, c in core.SHIRTS if c != self.shirt][:3]
+        self.render_mockup(cols).save(path, "JPG", 90)
+        self.statusBar().showMessage(f"Mockup gespeichert: {path}", 6000)
 
     # Vorschau berechnen
     def schedule(self):

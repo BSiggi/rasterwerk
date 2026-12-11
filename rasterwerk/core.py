@@ -42,7 +42,7 @@ SHAPES = {
 # ---------------------------------------------------------------- Presets
 DEFAULTS = dict(lpi=45.0, angle=22.5, shape="round", den=0, con=0, mid=0, grain=0,
                 min=6, max=94, knock="off", tol=8, soft=35, cmode="orig", mono="#ffffff",
-                gain=0, comp=0, lift=0, fade=0, fshape="oval")
+                gain=0, comp=0, lift=0, fade=0, fshape="oval", detail=0.5)
 
 PRESETS = [
     ("Standard DTF", "45 LPI, runde Punkte", {}),
@@ -211,6 +211,24 @@ def fade_mask(w, h, P, ox, oy, full):
     return m * m * (3 - m * 2)
 
 
+_morph_cache: dict = {}
+
+
+def _line(k, vertical):
+    key = (k, vertical)
+    if key not in _morph_cache:
+        _morph_cache[key] = pyvips.Image.new_from_array([[255]] * k if vertical else [[255] * k])
+    return _morph_cache[key]
+
+
+def thin_mask(solid: pyvips.Image, k: int) -> pyvips.Image:
+    """Teile von 'solid' (0/255), die schmaler als k Pixel sind (Linien, Schrift).
+    Morphologisches Öffnen mit Quadrat k×k, in Zeile und Spalte getrennt (schnell)."""
+    h, v = _line(k, False), _line(k, True)
+    opened = solid.morph(h, "erode").morph(v, "erode").morph(h, "dilate").morph(v, "dilate")
+    return (solid > opened)
+
+
 def process(img: pyvips.Image, P: dict, cell: float, shirt="#141414", ox=0, oy=0,
             simulate=False, full=None) -> pyvips.Image:
     """img: RGBA uchar. Gibt RGBA uchar mit Alpha 0/255 zurück.
@@ -246,6 +264,14 @@ def process(img: pyvips.Image, P: dict, cell: float, shirt="#141414", ox=0, oy=0
         c = ((1 + 4 * g) - (c * (-16 * g) + (1 + 4 * g) ** 2) ** 0.5) / (8 * g)
     mn, mx = P["min"] / 100, P["max"] / 100
     c = (c <= mn).ifthenelse(0, (c >= mx).ifthenelse(1, c))
+
+    d_mm = P.get("detail", 0)
+    pxmm = cell * P["lpi"] / 25.4                 # Pixel pro mm in dieser Berechnung
+    if d_mm > 0 and d_mm * pxmm >= 2:
+        # Detailschutz: dünne Linien und Schrift voll drucken statt rastern
+        k = int(round(d_mm * pxmm)) | 1
+        thin = thin_mask((c >= 0.5).ifthenelse(255, 0).cast("uchar"), k)
+        c = thin.ifthenelse(1, c)
 
     if simulate:
         alpha = (_clamp01(c) * 255).cast("uchar")
@@ -388,6 +414,31 @@ def free_space(path: str) -> int:
         return shutil.disk_usage(os.path.dirname(os.path.abspath(path)) or ".").free
     except OSError:
         return -1
+
+
+def analyze(arr: np.ndarray) -> dict:
+    """Vorschau-Bild untersuchen und einen Vorschlag machen (wird nie automatisch
+    erzwungen, nur angeboten)."""
+    a = arr[..., 3]
+    transp = float((a < 250).mean())
+    if transp > 0.02:
+        return dict(kind="transparent", text="Transparenter Hintergrund erkannt.", params={})
+    edge = np.concatenate([arr[0, :, :3], arr[-1, :, :3], arr[:, 0, :3], arr[:, -1, :3]]).astype(np.float32)
+    med = np.median(edge, axis=0)
+    spread = float(np.mean(np.abs(edge - med)))
+    lum = float(med @ [0.2126, 0.7152, 0.0722]) / 255
+    if spread < 18 and lum > 0.85:
+        return dict(kind="white", text="Weißer Hintergrund erkannt. Vorschlag: Weiß aussparen.",
+                    params=dict(knock="white", tol=4, soft=40))
+    if spread < 18 and lum < 0.15:
+        return dict(kind="black", text="Schwarzer Hintergrund erkannt. Vorschlag: Schwarz aussparen, für dunkle Shirts aufgehellt.",
+                    params=dict(knock="black", tol=6, soft=40, comp=20, lift=20))
+    if spread < 18:
+        hx = "#%02x%02x%02x" % tuple(int(v) for v in med)
+        return dict(kind="color", text=f"Einfarbiger Hintergrund ({hx}) erkannt. Vorschlag: diese Farbe aussparen.",
+                    params=dict(knock="shirt", tol=8, soft=35), shirt=hx)
+    return dict(kind="photo", text="Bild ohne einheitlichen Hintergrund (z. B. Foto). Tipp: Preset „Fein / Foto“ und Weiß oder Schwarz aussparen.",
+                params={})
 
 
 def material_cost(w_cm, h_cm, film_w_cm, price_m):
