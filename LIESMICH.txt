@@ -1,10 +1,10 @@
-RASTERWERK – Halbton für DTF
-============================
+SB RASTERWERK – Halbton für DTF (Version 1.0.0)
+===============================================
 
 Starten
 -------
-1. Den ganzen ZIP-Ordner entpacken (z. B. nach C:\Rasterwerk). Nicht direkt aus dem ZIP starten.
-2. Doppelklick auf "Rasterwerk.exe".
+1. Den ganzen ZIP-Ordner entpacken (z. B. nach C:\SB-Rasterwerk). Nicht direkt aus dem ZIP starten.
+2. Doppelklick auf "SB Rasterwerk.exe".
    Beim ersten Start fragt Windows evtl. nach ("Windows hat den PC geschützt"):
    "Weitere Informationen" -> "Trotzdem ausführen". Das Programm ist nicht signiert.
 
@@ -28,10 +28,10 @@ Shirts wirkt das Motiv dadurch dunkler, auf hellen blasser.
 
 Automatik (alles zusätzlich, die Regler bleiben immer frei einstellbar)
 -----------------------------------------------------------------------
-- Auto-Erkennung: Beim Öffnen erkennt Rasterwerk den Hintergrund (transparent, weiß, schwarz,
+- Auto-Erkennung: Beim Öffnen erkennt SB Rasterwerk den Hintergrund (transparent, weiß, schwarz,
   einfarbig) und schlägt Einstellungen vor. "Übernehmen" oder "Ignorieren". Wer will, hakt
   "Vorschläge immer automatisch übernehmen" an.
-- Hot-Folder: Ordner überwachen. Bilder in den Eingang legen, Rasterwerk rastert sie mit den
+- Hot-Folder: Ordner überwachen. Bilder in den Eingang legen, SB Rasterwerk rastert sie mit den
   gespeicherten Einstellungen und legt sie im Ausgang ab, Originale wandern nach "erledigt".
   Ohne Fenster (z. B. auf einem Produktions-PC):  python\python.exe app\rasterwerk_start.py --hotfolder
 - Detailschutz: dünne Linien und Schrift (bis zur eingestellten Breite, Standard 0,5 mm) bleiben voll
@@ -69,3 +69,9 @@ Selbsttest
 "Selbsttest.bat" prüft das Programm auf diesem PC (Dauer unter 1 Minute).
 
 Einstellungen und eigene Presets liegen in  %USERPROFILE%\.rasterwerk\einstellungen.json
+
+Update
+------
+Neuen Ordner entpacken und den alten ersetzen. Einstellungen und eigene Presets bleiben erhalten
+(liegen in %USERPROFILE%\.rasterwerk). Was sich geändert hat, steht in CHANGELOG.md.
+Die Version steht im Fenstertitel und in VERSION.txt.

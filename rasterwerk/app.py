@@ -1,4 +1,4 @@
-"""Rasterwerk – Programmfenster (PySide6)."""
+"""SB Rasterwerk – Programmfenster (PySide6)."""
 from __future__ import annotations
 
 import json
@@ -332,7 +332,7 @@ class HotDialog(QDialog):
         self.setWindowTitle("Hot-Folder – automatische Ordner")
         self.resize(900, 520)
         lay = QVBoxLayout(self)
-        info = QLabel("Jede Zeile ist ein überwachter Ordner. Lege Bilder in den Eingang, Rasterwerk rastert sie mit den "
+        info = QLabel("Jede Zeile ist ein überwachter Ordner. Lege Bilder in den Eingang, SB Rasterwerk rastert sie mit den "
                       "gespeicherten Einstellungen in Originalgröße und legt sie im Ausgang ab. Originale wandern nach "
                       "„erledigt“. Das Programm muss dafür geöffnet bleiben.")
         info.setWordWrap(True); lay.addWidget(info)
@@ -409,7 +409,7 @@ class HotDialog(QDialog):
 class Main(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"{core.APP_NAME} – Halbton für DTF")
+        self.setWindowTitle(f"{core.APP_NAME} {core.VERSION} – Halbton für DTF")
         self.setWindowIcon(app_icon())
         self.resize(1400, 900)
         self.setAcceptDrops(True)
@@ -464,7 +464,7 @@ class Main(QMainWindow):
 
         top = QWidget(objectName="top"); th = QHBoxLayout(top); th.setContentsMargins(14, 8, 14, 8)
         logo = QLabel(); logo.setPixmap(app_icon().pixmap(32, 32))
-        name = QLabel(f"<b style='font-size:20px'>{core.APP_NAME}</b>  <span style='color:#9b9ca3'>Halbton für DTF</span>")
+        name = QLabel(f"<b style='font-size:20px'>{core.APP_NAME}</b>  <span style='color:#9b9ca3'>Halbton für DTF · Version {core.VERSION}</span>")
         th.addWidget(logo); th.addWidget(name); th.addStretch()
         b_open = QPushButton("Bild öffnen …"); b_open.clicked.connect(self.open_dialog)
         self.b_exp = QPushButton("Exportieren …", objectName="pri"); self.b_exp.clicked.connect(self.export_dialog)

@@ -146,7 +146,7 @@ class GangDialog(QDialog):
         left.addLayout(row)
         row = QHBoxLayout()
         self.rot = QCheckBox("Drehen erlauben"); self.rot.setChecked(True)
-        self.raster = QCheckBox("Beim Export mit aktuellen Rasterwerk-Einstellungen rastern")
+        self.raster = QCheckBox("Beim Export mit aktuellen Raster-Einstellungen rastern")
         self.raster.setToolTip("Aus lassen, wenn die Motive schon gerastert sind")
         row.addWidget(self.rot); row.addWidget(self.raster); row.addStretch(); left.addLayout(row)
         row = QHBoxLayout()

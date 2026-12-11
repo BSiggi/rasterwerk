@@ -15,18 +15,24 @@ jobs:
       - name: Selbsttest mit dem fertigen Paket (inkl. 5-GB-Datei und Fenster)
         shell: cmd
         run: |
-          cd dist\Rasterwerk
+          cd dist\SB-Rasterwerk
           set QT_QPA_PLATFORM=offscreen
-          python\python.exe app\tests\selbsttest.py --fenster --gross 5 --ordner %RUNNER_TEMP%\rwtest
+          python\python.exe app\tests\selbsttest.py --fenster --gross 5 --ordner %RUNNER_TEMP%\rwtest --json %GITHUB_WORKSPACE%\dist\PRUEFUNG-windows.json
       - name: Kommandozeile testen
         shell: cmd
         run: |
-          cd dist\Rasterwerk
+          cd dist\SB-Rasterwerk
+          python\python.exe app\rasterwerk_start.py --version
           python\python.exe app\rasterwerk_start.py --export Beispielmotiv.png %RUNNER_TEMP%\rwtest\cli.png --preset "Vintage grob"
+      - name: Prüfprotokoll anzeigen
+        shell: cmd
+        run: type dist\PRUEFUNG-windows.json
       - uses: actions/upload-artifact@v4
         with:
-          name: Rasterwerk-Windows
-          path: dist/Rasterwerk-Windows.zip
+          name: SB-Rasterwerk-Windows
+          path: |
+            dist/SB-Rasterwerk-*.zip
+            dist/PRUEFUNG-windows.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

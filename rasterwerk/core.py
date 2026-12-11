@@ -1,4 +1,4 @@
-"""Rasterwerk Rechenkern.
+"""SB Rasterwerk Rechenkern.
 
 Alles läuft über libvips (pyvips): Bilder werden streifenweise gelesen,
 berechnet und geschrieben. Dadurch bleibt der Arbeitsspeicher auch bei
@@ -19,7 +19,8 @@ from dataclasses import dataclass
 import numpy as np
 import pyvips
 
-APP_NAME = "Rasterwerk"
+APP_NAME = "SB Rasterwerk"
+PRODUCT_ID = "sb-rasterwerk"
 VERSION = "1.0.0"
 
 # ---------------------------------------------------------------- Punktformen

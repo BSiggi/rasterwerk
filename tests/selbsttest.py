@@ -11,8 +11,10 @@ import pyvips
 from rasterwerk import core
 
 ok = True
+results = []
 def check(cond, msg):
     global ok
+    results.append({"pruefung": msg, "ok": bool(cond)})
     print(("OK   " if cond else "FEHLER ") + msg, flush=True)
     ok &= bool(cond)
 
@@ -36,8 +38,10 @@ def verify(path, w, h, dpi):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--gross", type=float, default=0); ap.add_argument("--fenster", action="store_true")
+    ap.add_argument("--json", help="Ergebnis zusätzlich als JSON-Datei (Prüfprotokoll)")
     ap.add_argument("--ordner", default=tempfile.mkdtemp(prefix="rasterwerk_test_"))
     a = ap.parse_args(); d = a.ordner; os.makedirs(d, exist_ok=True)
+    print(core.APP_NAME, core.VERSION)
     print("libvips", pyvips.version(0), pyvips.version(1), "Testordner", d)
     for bits, ext in ((8, "png"), (16, "tif"), (8, "jpg"), (8, "webp")):
         src_path = os.path.join(d, f"motiv_{bits}.{ext}")
@@ -142,6 +146,15 @@ def main():
         check(os.path.exists(out) and verify(out, 1200, 900, 300)[0], "Fenster: Vorschau, Lupe, Shirt und Export")
         w.close()
     print("ALLES OK" if ok else "ES GAB FEHLER")
+    if a.json:
+        import json, platform
+        with open(a.json, "w", encoding="utf-8") as f:
+            json.dump({"produkt": core.PRODUCT_ID, "version": core.VERSION, "zeit": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                       "system": platform.platform(), "python": platform.python_version(),
+                       "libvips": f"{pyvips.version(0)}.{pyvips.version(1)}.{pyvips.version(2)}",
+                       "optionen": {"fenster": a.fenster, "gross_gb": a.gross}, "ergebnis": "OK" if ok else "FEHLER",
+                       "anzahl": len(results), "fehler": sum(not r["ok"] for r in results), "pruefungen": results},
+                      f, ensure_ascii=False, indent=2)
     sys.exit(0 if ok else 1)
 
 main()

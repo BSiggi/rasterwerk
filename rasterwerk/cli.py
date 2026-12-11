@@ -10,7 +10,9 @@ import time
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="Rasterwerk", description="Halbton für DTF")
+    from . import core as _core
+    ap = argparse.ArgumentParser(prog="SB Rasterwerk", description="Halbton für DTF")
+    ap.add_argument("--version", action="version", version=f"{_core.APP_NAME} {_core.VERSION}")
     ap.add_argument("datei", nargs="?", help="Bild direkt öffnen")
     ap.add_argument("--export", nargs=2, metavar=("EIN", "AUS"), help="ohne Fenster exportieren")
     ap.add_argument("--preset", default="Standard DTF")
