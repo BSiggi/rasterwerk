@@ -9,7 +9,8 @@ import io, os, shutil, subprocess, sys, urllib.request, zipfile
 PY = "3.12.10"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist"); OUT = os.path.join(DIST, "Rasterwerk")
-PKGS = ["PySide6-Essentials==6.12.1", "numpy", "pyvips==3.2.0", "pyvips-binary==8.18.8", "cffi==2.1.1"]
+PKGS = ["PySide6-Essentials==6.12.1", "numpy", "pyvips-binary==8.18.8", "cffi==2.1.1"]
+PYVIPS = "pyvips==3.2.0"   # nur als Quellpaket auf PyPI -> erst Wheel bauen (reines Python)
 TRIM = ["Lib/test", "Lib/idlelib", "Lib/tkinter", "Lib/ensurepip", "include", "libs", "Lib/site-packages/pip"]
 
 
@@ -28,8 +29,11 @@ def main():
         shutil.rmtree(os.path.join(OUT, "python", t), ignore_errors=True)
     site = os.path.join(OUT, "python", "Lib", "site-packages")
     print("Pakete …")
+    wh = os.path.join(DIST, "wheels"); shutil.rmtree(wh, ignore_errors=True)
+    subprocess.check_call([sys.executable, "-m", "pip", "wheel", "-q", "--no-deps", "-w", wh, PYVIPS])
+    pyvips_whl = [os.path.join(wh, n) for n in os.listdir(wh) if n.startswith("pyvips-") and n.endswith("none-any.whl")][0]
     subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "--target", site, "--platform", "win_amd64",
-                           "--python-version", "3.12", "--implementation", "cp", "--only-binary=:all:", *PKGS])
+                           "--python-version", "3.12", "--implementation", "cp", "--only-binary=:all:", *PKGS, pyvips_whl])
     # nicht benötigte Qt-Teile entfernen
     q = os.path.join(site, "PySide6")
     for n in os.listdir(q):
