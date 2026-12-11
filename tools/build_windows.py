@@ -9,7 +9,7 @@ import io, os, shutil, subprocess, sys, urllib.request, zipfile
 PY = "3.12.10"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist"); OUT = os.path.join(DIST, "Rasterwerk")
-PKGS = ["PySide6-Essentials==6.12.1", "numpy", "pyvips==2.1.0", "pyvips-binary==8.18.8", "cffi"]
+PKGS = ["PySide6-Essentials==6.12.1", "numpy", "pyvips==3.2.0", "pyvips-binary==8.18.8", "cffi==2.1.1"]
 TRIM = ["Lib/test", "Lib/idlelib", "Lib/tkinter", "Lib/ensurepip", "include", "libs", "Lib/site-packages/pip"]
 
 
