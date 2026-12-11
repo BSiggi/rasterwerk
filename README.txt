@@ -1,0 +1,3 @@
+Import-Paket SB Rasterwerk 1.0.0 fuer SB-DMANA (nur Uebergabe, kein Quellcode).
+SHA-256 des Programm-ZIPs: AA39DBFD7C38C999524B919813EFE479D339876E788E1DE360BF4E14DA741A78
+7b0b6d3a53b73b9f8a2c6a575959252db5618b866d2b1638bc98364bf5cfc5dc  SB-Rasterwerk-1.0.0-DMANA-Import.zip
